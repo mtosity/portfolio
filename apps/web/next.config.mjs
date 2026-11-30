@@ -3,36 +3,11 @@ const nextConfig = {
   transpilePackages: [
     "@mtosity/design-system",
     "@mtosity/lib",
-    "@mtosity/whisper",
-    "@mtosity/tool-speech-to-text",
-    "@mtosity/tool-img-grid",
-    "@mtosity/tool-video",
     "@mtosity/admin",
   ],
-  serverExternalPackages: ["@huggingface/transformers", "onnxruntime-node", "sharp"],
-  async redirects() {
-    // The Instagram Reel Extractor became the multi-platform Video Extractor.
-    return [
-      {
-        source: "/tools/instagram",
-        destination: "/tools/video",
-        permanent: true,
-      },
-    ];
-  },
-  // Globs relative to the app dir plus monorepo-root-relative fallbacks —
-  // the tracing root moved to the workspace root when this became a monorepo.
-  outputFileTracingIncludes: {
-    "/api/video/info": ["./bin/yt-dlp-linux-*", "apps/web/bin/yt-dlp-linux-*"],
-    "/api/video/audio": ["./bin/yt-dlp-linux-*", "apps/web/bin/yt-dlp-linux-*"],
-    "/api/video/download": ["./bin/yt-dlp-linux-*", "apps/web/bin/yt-dlp-linux-*"],
-  },
+  serverExternalPackages: ["sharp"],
   outputFileTracingExcludes: {
     "*": [
-      "node_modules/@huggingface/**",
-      "node_modules/onnxruntime-node/**",
-      "node_modules/onnxruntime-web/**",
-      "node_modules/onnxruntime-common/**",
       "node_modules/sharp/**",
       "node_modules/@img/**",
     ],

@@ -39,6 +39,3 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# yt-dlp binaries (downloaded by postinstall)
-apps/web/bin/yt-dlp
-apps/web/bin/yt-dlp-*

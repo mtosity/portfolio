@@ -8,10 +8,8 @@ Turborepo + pnpm workspace. **Package manager: pnpm** (not npm or yarn).
 
 - `apps/web` — the Next.js 16 app (App Router, React 19, TypeScript strict, Tailwind CSS v4, Sass modules, Framer Motion). The only deployable; routes under `src/app` are thin where the implementation lives in a package.
 - `packages/design-system` (`@mtosity/design-system`) — design tokens (`src/tokens.css`, Tailwind v4 `@theme static` + `:root` vars), reusable UI (SlideTabs, ThemeToggle, AccentButton, ConfirmDialog, Reveal, SectionHeader, buttons), hooks (`useIsMobile`/`useMediaQuery`), and utility classes (`.chip`, `.link-hover`, `.theme-light-scope`). Dark theme = `[data-theme="dark"]` on `<html>` (toggle + no-flash script in the web app's root layout); Tailwind's `dark:` variant is remapped to that attribute via `@custom-variant` in tokens.css. See DESIGN.md → "Dark Theme". Gotcha: the next/font variable classes must stay on `<html>` (not `<body>`) so `:root` aliases like `--font-heading` can resolve them.
-- `packages/lib` (`@mtosity/lib`) — shared utils/constants via subpath exports: `constants` (SITE_URL etc.), `db` (Neon), `notes`, `blog`, `blog-definitions`, `rate-limit` (Upstash), `jsonld`.
+- `packages/lib` (`@mtosity/lib`) — shared utils/constants via subpath exports: `constants` (SITE_URL etc.), `db` (Neon), `notes`, `blog`, `blog-definitions`, `jsonld`.
 - `packages/admin` (`@mtosity/admin`) — NextAuth (GitHub, owner-only) config at `./auth`, admin pages (barrel export), admin API handlers at `./api/*`.
-- `packages/tool-*` — one package per tool on the `/tools` page (`tool-speech-to-text`, `tool-img-grid`, `tool-instagram`). Each exports its page component; instagram also exports API handlers at `./api/*`.
-- `packages/whisper` (`@mtosity/whisper`) — shared WASM Whisper worker. Tools ship a one-line `src/whisper-worker.ts` entry importing `@mtosity/whisper/worker` because webpack workers need a package-relative `new URL(...)`.
 - `packages/typescript-config` — shared tsconfig bases (`base`, `nextjs`, `react-library`) and ambient types (`css-modules.d.ts`, `styled-jsx.d.ts`) referenced via each package's tsconfig `files`.
 
 All packages are source-only (no build step) and listed in `transpilePackages` in `apps/web/next.config.mjs`. Shared dependency versions live in the pnpm `catalog:` in `pnpm-workspace.yaml`.
@@ -28,13 +26,10 @@ All packages are source-only (no build step) and listed in `transpilePackages` i
 
 - **Route files stay thin but segment configs stay literal**: `export const dynamic` / `runtime` / `maxDuration` and `metadata` must be written literally in `apps/web/src/app/**/route.ts|page.tsx|layout.tsx` (Next statically analyzes them); the handler/component itself is re-exported from a package.
 - **Tailwind v4 is CSS-first**: no `tailwind.config.ts`. Entry is `@import "tailwindcss"` in `apps/web/src/app/globals.css`, tokens via `@theme static` in the design-system package, and `@source` directives point the scanner at `packages/*/src`. When adding a new package whose components use Tailwind classes, add an `@source` line.
-- The whisper worker URL must remain `new URL("./whisper-worker.ts", import.meta.url)` relative to the importing package file.
-- `@huggingface/transformers` must remain a direct dependency of `apps/web` (in addition to `@mtosity/whisper`) so `serverExternalPackages` can externalize it.
-- yt-dlp binaries download to `apps/web/bin/` via the `postinstall` script and are traced into the instagram API functions via `outputFileTracingIncludes`.
 
 ## Pages
 
-- `/` home, `/blog` + `/blog/[slug]`, `/photography` (Vercel Blob), `/notes`, `/tools/*`, `/admin/*` (GitHub-auth gated via middleware) — admin covers notes, photography, and blog (`/admin/blog`, `/admin/blog/definitions`).
+- `/` home, `/blog` + `/blog/[slug]`, `/photography` (Vercel Blob), `/notes`, `/admin/*` (GitHub-auth gated via middleware) — admin covers notes, photography, and blog (`/admin/blog`, `/admin/blog/definitions`).
 
 ### Blog System
 
@@ -58,7 +53,7 @@ The original 5 hand-written `.tsx` posts were **migrated into the database on 20
 
 ## Deployment
 
-Single Vercel project. Root `vercel.json` builds the workspace (`turbo run build`) with output at `apps/web/.next`. Requires `BLOB_READ_WRITE_TOKEN`, Neon Postgres (`DATABASE_URL`), `AUTH_*` (NextAuth GitHub), and optionally Upstash KV env vars.
+Single Vercel project. Root `vercel.json` builds the workspace (`turbo run build`) with output at `apps/web/.next`. Requires `BLOB_READ_WRITE_TOKEN`, Neon Postgres (`DATABASE_URL`), and `AUTH_*` (NextAuth GitHub).
 
 ## Design Documentation
 
