@@ -23,9 +23,8 @@ navigation):
 - **Bricolage Grotesque** as the display face — hero name, page and section
   titles, set squeezed (`font-stretch: 88%`). Apple's own advice is a custom
   face for headlines and the system font for body copy and captions.
-- **Literata italic asides** inside headlines ("Small tools. *Built to be
-  useful.*", "Let's work *together.*").
-- **The blue hover fill** on list rows (projects, tools, contact) — now a
+- **Literata italic asides** inside headlines ("Let's work *together.*").
+- **The blue hover fill** on list rows (projects, contact) — now a
   rounded selection inside an inset-grouped list, like a macOS sidebar row.
 - **Index numerals** (`01`–`07`) in blue SF Mono.
 - The motion set pieces: the clip-reveal parallax name, the skills ticker,
@@ -110,7 +109,7 @@ Mechanics (all in `tokens.css` unless noted):
 - `.theme-light-scope` re-establishes the light palette inside a subtree.
 - Anything sitting on a blue surface uses `--accent-fg` / `--accent-fg-muted`
   ("ink on blue", white in both themes), never `--fg`. Hover rows
-  (`.ds-group-row`, projects, tools, contact, admin dashboard actions) re-point
+  (`.ds-group-row`, projects, contact, admin dashboard actions) re-point
   `--fg`/`--muted`/`--accent-text`/`--border-light` inside the `:hover` rule so
   children pop without per-element overrides.
 
@@ -202,7 +201,7 @@ Display sizes on the site:
 | Hero name              | Bricolage   | `clamp(3.5rem, 9vw, 11rem)`, lh 0.92 | `-0.045em` |
 | Contact CTA            | Bricolage + Literata italic | `clamp(3rem, 7vw, 6rem)` | `-0.045em` |
 | Section title (`SectionHeader`) | Bricolage | `clamp(2.25rem, 5vw, 3.5rem)` | `-0.035em` |
-| Page h1 (tools, blog index) | Bricolage | `clamp(2.25rem, 6vw, 4.75rem)` | `-0.04em` |
+| Page h1 (blog index) | Bricolage | `clamp(2.25rem, 6vw, 4.75rem)` | `-0.04em` |
 | Blog post headline     | Literata 700 | `clamp(2.1rem, 1.5rem + 2.6vw, 3.4rem)` | — |
 | Blog body              | Literata | `--read-size` / `--read-leading` (1.6) | — |
 | Hero lede              | SF 500 | `clamp(1.1875rem, 1rem + 0.6vw, 1.5rem)` | `-0.015em` |
@@ -339,92 +338,6 @@ All content sections sit inside a max-width `1400px` container.
 - **Image hover**: `scale(1.03)` with 0.3s ease transition; hover also preloads the lightbox-size variant
 - **Lightbox modal**: Photos-style black backdrop (`rgba(0,0,0,.88)`, `blur(8px)`) in both appearances, image (12px radius) scales up from 0.92, "Close ✕" as a white-on-glass capsule. Opens instantly with the cached grid thumbnail (blurred 6px) as an underlay while the full-quality variant (q85, ~896px CSS width) streams in
 - **Manifest upkeep**: admin uploads measure dimensions client-side (EXIF-aware `createImageBitmap`) and merge them via `POST /api/admin/gallery/manifest`; deletes prune the entry. Bulk backfill: `pnpm --filter @mtosity/web build-gallery-manifest`
-
-### Tools (`/tools`)
-
-- **Header**: `07 — Tools` row (blue mono numeral) with an `03 tools` count on the right
-- **Headline**: Bricolage `clamp(2.5rem, 6vw, 4.75rem)` with a Literata italic muted "Built to be useful."; SF 1.0625rem muted lede (max 52ch)
-- **Tool list**: an inset-grouped list (`.ds-group` / `.ds-group-row`), each row a `Link` to `/tools/<slug>`
-- **Row layout**: `auto 1fr auto` → app-icon tile | content | chevron
-- **App-icon tile**: `clamp(52px, 7vw, 64px)` squircle (22.5% radius), blue gradient, white 2px-stroke glyph
-- **Row content**: title (Bricolage `clamp(1.35rem, 3vw, 1.75rem)`) + status `Tag` (Live = positive, Beta = warning, In progress = neutral) + year; description (subhead muted, 62ch); `.chip` capsules
-- **Row entrance**: clip-path wipe from left, 0.8s, staggered 0.08s per row
-- **Row hover**: blue fill; the icon tile flips to white with a blue glyph; chevron nudges 3px; the status capsule goes white with blue text
-
-### Tool — Image Grid (`/tools/img-grid`)
-
-- **Layout**: Full-bleed two-column workspace (288px sidebar + flex canvas), with a thin top header strip carrying the crumbs (`← All tools`, `07.03 — Tool` in blue mono, `Canvas · 100% client-side`) and the title row
-- **Title row**: "Image *grid.*" (Bricolage Grotesque `clamp(1.85rem, 4.5vw, 2.75rem)` 700, Literata italic muted accent) + an SF tagline on the right ("Drop images → choose a layout → pan / zoom each tile → export PNG.")
-- **Sidebar (`288px`)**: Each control wrapped in a `Section` with an SF footnote 600 label
-  - **Layout (mode)**: Segmented control — `Grid` / `Row` / `Column`. `Row` stacks images as equal horizontal rows (top→bottom), `Column` places them as equal vertical columns (left→right); both divide the fixed-aspect canvas among an unbounded number of images. `Grid` is the original fixed preset layouts. Switching modes clears loaded images.
-  - **Image count / Aspect ratio / Gap / Export size**: Segmented control: capsule track on `--fill`, the active segment on a raised white capsule with a soft shadow. Image count and the Grid presets are hidden in stack modes
-  - **Aspect ratio**: The same 5 fixed ratios in every mode (shared `aspectRatio` state) — it bounds the whole canvas/container, and grid presets or stack divisions lay images out inside it
-  - **Grid presets**: Wrap-grid of mini layout previews — 52px wide thumbnails with the layout's blocks rendered as muted/blue rectangles inside; active card border + bg flip to blue (grid mode only)
-  - **Radius**: Native range slider, accent `var(--accent)`, label shows live px
-  - **Background**: Inline color picker chip + hex readout on a `--fill` strip (8px radius)
-  - **Export button** (sticks to bottom via `margin-top: auto`): `AccentButton` capsule with `shadow` — blue with `--shadow-md` when ready, gray fill when blocked. Disabled label shows remaining count: `Fill 2 more`
-- **Canvas pane**: `var(--bg-secondary)` background with a left 1px black rule. Centers a fixed-aspect canvas with `8px 8px 0 var(--border)` hard-offset shadow. Canvas dimensions recompute via `ResizeObserver` whenever the aspect ratio changes (200ms transition on width/height)
-- **Stack modes (`Row` / `Column`)**: Reuse the same grid canvas and export path — they just generate the layout `blocks` dynamically (`stackBlocks` in `useImageCombiner`): N filled images plus one trailing empty "add" tile divide the fixed-aspect canvas into `N+1` equal columns (Row) / rows (Column). Dropping into the trailing tile fills it and spawns a fresh one (infinite stacking, slots stay dense); Remove compacts the strip. Each tile cover-crops its image with the same drag-to-pan / scroll-to-zoom as grid blocks. Export divides the canvas into `N` equal cells (the add-tile is preview-only) and bakes in each tile's scale/offset
-- **Image block**:
-  - Empty state: `--bg-secondary` fill with a 1px dashed border-light outline; centered `+` icon and "Click or drop" label
-  - Hover (empty): outline upgrades to dashed black
-  - Hover (filled): outline upgrades to 2px solid blue
-  - Drag-over: outline becomes 2px dashed black
-  - Filled: image positioned via `cover` math identical to `useImageCombiner.exportImage` so preview matches export pixel-for-pixel
-  - Hover overlay (filled): semi-opaque dark veil (`rgba(13,13,13,0.35)`) with two button rows — `Replace` / `Remove` (glass capsules on `--material-thick`; Remove in `--danger`) and zoom controls `[−] NNN% [+]` (28px round glass buttons)
-- **Interactions**:
-  - Click empty block → file picker
-  - Drop file on block → upload (drag/drop highlight)
-  - Mouse drag on filled block → pan, clamped to keep image covering tile
-  - Wheel on filled block → zoom (1x → 5x clamp); zooming out clamps offsets back into range
-  - Replacing or counting up/down auto-revokes Object URLs to avoid leaks
-- **Mobile (<768px)**: Workspace flips to vertical (sidebar above canvas, max 50vh), `Canvas · 100% client-side` label and tagline hide
-- **Export pipeline**: `exportImage()` mirrors the CSS preview math on a single `<canvas>`. Block sizes use the same `gap.value / 600 * baseSize` and `borderRadius / 600 * baseSize` scaling so the rendered PNG matches the on-screen tile geometry. Sources: `crossOrigin = "anonymous"`, then `drawImage` with the cover-region math (offset/scale fed back into `sx/sy/sw/sh`). Output sizes: 1080 / 1440 / 2160 / 4320 px on the longest edge
-
-### Tool — Instagram Reel Extractor (`/tools/instagram`)
-
-- **Crumbs**: `← All tools` link, then sub-section header `07.02 — Tool` left (blue mono), `yt-dlp · Whisper · WASM` right
-- **Title**: "Instagram reels, *extracted.*" — Bricolage Grotesque `clamp(2.5rem, 6vw, 4.5rem)` with italic muted accent
-- **URL form**: SF label "Video URL", then a rounded field (`--bg`, separator border, 18px radius, `--shadow-sm`):
-  - Mono input (transparent, no border, 0.9rem)
-  - Blue "→ Fetch" `AccentButton` capsule inside the field — disables to the gray fill while loading and shows a spinner
-  - Footnote line beneath: "Supports /reel/, /reels/, /p/ and /tv/ links · public posts only"
-- **Error banner**: rounded (12px) box carrying the server message
-- **Info card**: Two-column grid (`160px 1fr`, collapses below 600px). Left: 9:16 thumbnail, 12px radius. Right:
-  - Uploader handle (SF footnote, muted)
-  - Title (Bricolage Grotesque 1.4rem, 3-line clamp)
-  - Meta chips: duration · `WxH` (capsules on `--fill`)
-  - Action row: `Download MP4` tinted capsule (`--accent-soft`) + `Get transcript` filled `AccentButton`
-  - Card is a grouped surface (`--bg-secondary`, 28px radius), no border
-- **Stage progress**: While transcribing, four-step ordered list with `StageDot` glyphs:
-  - Pending: hollow square (light border)
-  - Active: blue square with pulsing opacity (1 ↔ 0.3, 1.2s)
-  - Done: solid muted square
-  - Steps: `Downloading audio`, `Decoding audio`, `Loading Whisper model` (with `— NN%` while shards download), `Transcribing`
-- **Transcript section**: Header strip `Transcript — [Copy] [.txt] [.srt]` (small rounded buttons), then a Bricolage Grotesque 1.0625rem block on `var(--bg-secondary)` 12px radius, line-height 1.75, whitespace preserved
-- **Footnote row**: Downloader / Transcription / Storage labels and values
-- **Server pipeline**: `/api/instagram/info` (POST, yt-dlp `--dump-single-json`), `/api/instagram/audio` (GET, `bestaudio[ext=m4a]/bestaudio` streamed inline as `audio/mp4`), `/api/instagram/download` (GET, `mp4/best` streamed as attachment). All run on `nodejs` runtime, gated by `checkRateLimit` (10/h sliding window via Upstash; no-op locally). yt-dlp binary resolved from `./bin/`; `next.config.mjs` declares `outputFileTracingIncludes` for each route so the binary is bundled into the serverless function on Vercel.
-- **Client pipeline**: Audio fetched from `/api/instagram/audio` → `AudioContext({ sampleRate: 16000 }).decodeAudioData` (resamples) → mono downmix → dynamic-import of `@huggingface/transformers` → `pipeline("automatic-speech-recognition", "onnx-community/whisper-base.en", { dtype: { encoder_model: "fp32", decoder_model_merged: "q4" }, device: "wasm" })` with `chunk_length_s: 30`, `stride_length_s: 5`, `return_timestamps: true` for SRT export.
-
-### Tool — Speech to Text (`/tools/speech-to-text`)
-
-- **Crumbs**: `← All tools` blue text link
-- **Sub-section header**: `07.01 — Tool` left (blue mono), `On-device · whisper-base.en` right, with horizontal rule between
-- **Title**: "Speech *to* text." — Bricolage Grotesque `clamp(2.5rem, 6vw, 4.5rem)` with italic muted "to"
-- **Recorder card**:
-  - Grouped surface: `var(--bg-secondary)`, 28px radius, no border or shadow
-  - Top meta strip: animated status dot + phase label (left), `MM:SS` elapsed timer (right) — both SF footnote, muted
-  - **Mic button** (150×150 wrapper, 88px circular button visually):
-    - Idle: blue circle, mic SVG icon, `--shadow-lg`
-    - Recording: `--danger` red with a stop square, gentle scale pulse (1 ↔ 1.04, 1.4s loop), three concentric ring waves expanding outward (1.6s, 0.45s stagger)
-    - Hover/tap: scale 1.04 / 0.96 spring
-  - **Waveform**: 28-bar live FFT visualizer (3px wide bars, 56px tall) — driven by `AnalyserNode.getByteFrequencyData`, animates each bar's `height` per frame; idle bars are static gray
-  - **Status line**: SF footnote, errors switch to muted red (`#a83232`)
-  - **Loading bar**: 4px capsule, fills `var(--accent)` over a `--fill-strong` track (only during model download)
-- **Transcript panel**: Bricolage Grotesque 1.0625rem on `var(--bg)`, light border, 12px radius, 180px min-height. Empty state: italic muted "Your words will land here." Filled state fades up (0.3s)
-- **Transcript actions**: Rounded buttons (Copy / Clear) with border-color hover transition; Copy briefly swaps to "Copied"
-- **Footnotes row**: Auto-fit grid (220px min) — three labeled facts: Model, Runtime, Privacy (SF footnote labels and values)
-- **Stack**: `@huggingface/transformers` v4 + `onnx-community/whisper-base.en` (q8 quantization, WASM device); `MediaRecorder` (audio/webm;codecs=opus) → `AudioContext.decodeAudioData` at 16kHz → Float32 mono → Whisper pipeline. Lazy-loaded on mount via dynamic import
 
 ### Notes (`/notes`)
 
@@ -745,7 +658,6 @@ apps/
         │   ├── blog/             ← Blog index + dynamic post routes
         │   ├── notes/page.tsx    ← Sticky notes page (inline styles)
         │   ├── photography/      ← Photo gallery (inline styles)
-        │   ├── tools/            ← Tools index + thin re-export pages per tool
         │   ├── admin/            ← Thin re-export pages from @mtosity/admin
         │   └── api/              ← Thin re-export route files (handlers in packages)
         ├── components/
@@ -754,16 +666,12 @@ apps/
         │   └── template/
         │       ├── home/         ← About, Experience, Projects, Contact + SCSS
         │       └── nav/          ← SideBar, Heading + SCSS
-        └── data/                 ← blogPosts.ts, tools.ts registries
+        └── data/                 ← blogPosts.ts registry
 
 packages/
 ├── design-system/                ← tokens.css (@theme) + SlideTabs, Reveal,
 │                                   SectionHeader, OutlineButton, StandardButton
-├── lib/                          ← constants (SITE_URL), db, notes, rate-limit, jsonld
+├── lib/                          ← constants (SITE_URL), db, notes, jsonld
 ├── admin/                        ← NextAuth config, admin pages, admin API handlers
-├── whisper/                      ← Shared WASM Whisper worker implementation
-├── tool-speech-to-text/          ← /tools/speech-to-text page component
-├── tool-img-grid/                ← /tools/img-grid page + canvas components
-├── tool-instagram/               ← /tools/instagram page, yt-dlp + URL libs, API handlers
 └── typescript-config/            ← Shared tsconfig bases + ambient declarations
 ```

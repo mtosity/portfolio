@@ -8,10 +8,6 @@ packages/
   design-system       → tokens + reusable UI
   lib                 → shared utils & constants
   admin               → /admin pages + auth + API handlers
-  tool-speech-to-text → /tools/speech-to-text
-  tool-img-grid       → /tools/img-grid
-  tool-instagram      → /tools/instagram (+ yt-dlp API)
-  whisper             → shared WASM Whisper worker
   typescript-config   → shared tsconfigs
 ```
 

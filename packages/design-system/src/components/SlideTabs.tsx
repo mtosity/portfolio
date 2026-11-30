@@ -17,7 +17,6 @@ const NAV_LINKS = [
   { label: "About", href: "/" },
   { label: "Photos", href: "/photography" },
   { label: "Writing", href: "/blog" },
-  { label: "Tools", href: "/tools" },
   { label: "Design System", href: "/design-system" },
 ];
 

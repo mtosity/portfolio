@@ -10,7 +10,6 @@
     "./db": "./src/db.ts",
     "./gallery": "./src/gallery.ts",
     "./notes": "./src/notes.ts",
-    "./rate-limit": "./src/rate-limit.ts",
     "./jsonld": "./src/jsonld.ts"
   },
   "scripts": {
@@ -18,9 +17,7 @@
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.1",
-    "@upstash/ratelimit": "^2.2.1",
-    "@vercel/blob": "^2.9.0",
-    "@upstash/redis": "^1.41.0"
+    "@vercel/blob": "^2.9.0"
   },
   "peerDependencies": {
     "next": ">=16"

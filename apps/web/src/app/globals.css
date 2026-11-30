@@ -6,9 +6,6 @@
    their sources (paths are relative to this file). */
 @source "../../../../packages/design-system/src";
 @source "../../../../packages/admin/src";
-@source "../../../../packages/tool-speech-to-text/src";
-@source "../../../../packages/tool-img-grid/src";
-@source "../../../../packages/tool-video/src";
 
 /* Tailwind v3 preflight compat: a default border colour instead of v4's
    currentColor — the separator token, so it follows the theme. */
