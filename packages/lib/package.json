@@ -18,16 +18,16 @@
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.1",
-    "@upstash/ratelimit": "^2.2.1",
+    "@upstash/ratelimit": "^2.2.3",
     "@vercel/blob": "^2.9.0",
-    "@upstash/redis": "^1.41.0"
+    "@upstash/redis": "^1.41.1"
   },
   "peerDependencies": {
     "next": ">=16"
   },
   "devDependencies": {
     "@mtosity/typescript-config": "workspace:*",
-    "@types/node": "^24.0.0",
+    "@types/node": "^24.19.4",
     "next": "catalog:",
     "typescript": "catalog:"
   }
