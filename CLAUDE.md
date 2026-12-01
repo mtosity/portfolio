@@ -20,7 +20,6 @@ All packages are source-only (no build step) and listed in `transpilePackages` i
 - `pnpm build` — production build
 - `pnpm lint` — ESLint (flat config, `eslint .` in apps/web — `next lint` was removed in Next 16)
 - `pnpm typecheck` — `tsc --noEmit` across all packages
-- `pnpm upload-gallery` — upload images to Vercel Blob for the photography page
 
 ## Conventions & Gotchas
 
@@ -29,7 +28,7 @@ All packages are source-only (no build step) and listed in `transpilePackages` i
 
 ## Pages
 
-- `/` home, `/blog` + `/blog/[slug]`, `/photography` (Vercel Blob), `/notes`, `/admin/*` (GitHub-auth gated via middleware) — admin covers notes, photography, and blog (`/admin/blog`, `/admin/blog/definitions`).
+- `/` home, `/blog` + `/blog/[slug]`, `/photography` (Immich album via photos.mtosity.com/share), `/notes`, `/admin/*` (GitHub-auth gated via middleware) — admin covers notes, photography, and blog (`/admin/blog`, `/admin/blog/definitions`).
 
 ### Blog System
 
@@ -53,7 +52,7 @@ The original 5 hand-written `.tsx` posts were **migrated into the database on 20
 
 ## Deployment
 
-Single Vercel project. Root `vercel.json` builds the workspace (`turbo run build`) with output at `apps/web/.next`. Requires `BLOB_READ_WRITE_TOKEN`, Neon Postgres (`DATABASE_URL`), and `AUTH_*` (NextAuth GitHub).
+Single Vercel project. Root `vercel.json` builds the workspace (`turbo run build`) with output at `apps/web/.next`. Requires `BLOB_READ_WRITE_TOKEN` (note images), `GALLERY_SHARE_KEY` (Immich share link for the photography album), Neon Postgres (`DATABASE_URL`), and `AUTH_*` (NextAuth GitHub).
 
 ## Design Documentation
 

@@ -8,13 +8,13 @@ export async function GET() {
       { images },
       {
         headers: {
-          // Cache at the CDN; uploads show up within 5 minutes.
+          // Cache at the CDN; album edits show up within 5 minutes.
           "Cache-Control": "public, s-maxage=300, stale-while-revalidate=86400",
         },
       },
     );
   } catch (error) {
-    console.error("Error reading gallery from Blob storage:", error);
+    console.error("Error reading gallery from Immich:", error);
     return NextResponse.json({ error: "Failed to read gallery" }, { status: 500 });
   }
 }

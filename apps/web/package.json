@@ -8,8 +8,6 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "upload-gallery": "node scripts/upload-to-blob.js",
-    "build-gallery-manifest": "node scripts/build-gallery-manifest.mjs",
     "init-db": "node scripts/init-db.mjs",
     "import-notes": "node scripts/import-leaflet-notes.mjs"
   },
@@ -29,7 +27,6 @@
     "@opentelemetry/sdk-trace-base": "2.12.1",
     "@types/prismjs": "^1.26.5",
     "@vercel/analytics": "^2.0.0",
-    "@vercel/blob": "^2.9.0",
     "@vercel/functions": "^3.11.3",
     "@vercel/otel": "2.3.0",
     "@vercel/speed-insights": "^2.1.0",

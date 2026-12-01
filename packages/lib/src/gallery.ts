@@ -1,7 +1,15 @@
-import { list, put } from "@vercel/blob";
+// The photography gallery is an Immich album ("Portfolio") on the home NAS,
+// published through an Immich share link. Immich Public Proxy serves that one
+// share at https://photos.mtosity.com/share/<key>; nothing else in Immich is
+// exposed through it. To add or remove a photo, edit the album in Immich.
+//
+// The share page embeds its item list (id, pixel size, capture date) as JSON
+// in <script id="ipp-init">, which is what we read here: no API key needed,
+// and the justified grid gets dimensions before a single image byte arrives.
 
 export interface GalleryImage {
   id: string;
+  /** Immich "preview" (JPEG, ~1.5-1.7K px on the long side); grid + lightbox. */
   src: string;
   alt: string;
   takenTime: number;
@@ -9,57 +17,57 @@ export interface GalleryImage {
   height?: number;
 }
 
-const IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp"];
+export const GALLERY_BASE_URL =
+  process.env.GALLERY_BASE_URL || "https://photos.mtosity.com";
 
-// Pixel dimensions per filename, maintained by the admin upload flow (and
-// scripts/build-gallery-manifest.mjs for backfills) so the justified grid can
-// lay out before a single image byte arrives.
-export const MANIFEST_PATHNAME = "gallery-meta/manifest.json";
+/** Immich album that holds the gallery, for "manage in Immich" links. */
+export const GALLERY_ALBUM_URL =
+  process.env.GALLERY_ALBUM_URL ||
+  `${GALLERY_BASE_URL}/albums/6b4376e4-dacc-41c3-8d75-459235d70974`;
 
-export type GalleryManifest = Record<string, { width: number; height: number }>;
-
-export async function readManifest(): Promise<GalleryManifest> {
-  try {
-    const { blobs } = await list({ prefix: MANIFEST_PATHNAME, limit: 1 });
-    if (!blobs[0]) return {};
-    const res = await fetch(blobs[0].url, { cache: "no-store" });
-    if (!res.ok) return {};
-    return (await res.json()) as GalleryManifest;
-  } catch {
-    return {};
-  }
+interface IppItem {
+  id: string;
+  type: string;
+  width?: number;
+  height?: number;
+  fileCreatedAt?: string;
+  localDateTime?: string;
 }
 
-export async function writeManifest(manifest: GalleryManifest): Promise<void> {
-  await put(MANIFEST_PATHNAME, JSON.stringify(manifest), {
-    access: "public",
-    contentType: "application/json",
-    allowOverwrite: true,
-    addRandomSuffix: false,
-  });
-}
+const INIT_RE =
+  /<script type="application\/json" id="ipp-init">([\s\S]*?)<\/script>/;
 
 export async function listGalleryImages(): Promise<GalleryImage[]> {
-  const [{ blobs }, manifest] = await Promise.all([
-    list({ prefix: "gallery/", limit: 1000 }),
-    readManifest(),
-  ]);
+  const key = process.env.GALLERY_SHARE_KEY;
+  if (!key) throw new Error("GALLERY_SHARE_KEY is not set");
 
-  const images = blobs
-    .filter((blob) =>
-      IMAGE_EXTENSIONS.some((ext) => blob.pathname.toLowerCase().endsWith(ext)),
-    )
-    .map((blob) => {
-      const filename = blob.pathname.split("/").pop() || blob.pathname;
-      const dims = manifest[filename];
-      return {
-        id: filename,
-        src: blob.url,
-        alt: `Photo ${filename}`,
-        takenTime: new Date(blob.uploadedAt).getTime(),
-        ...(dims ? { width: dims.width, height: dims.height } : {}),
-      };
-    });
+  // `next` is Next.js's fetch extension (this package has no Next types).
+  const init: RequestInit & { next?: { revalidate?: number } } = {
+    // Album edits show up within 5 minutes (matches the page's ISR window).
+    next: { revalidate: 300 },
+    signal: AbortSignal.timeout(15_000),
+  };
+  const res = await fetch(`${GALLERY_BASE_URL}/share/${key}`, init);
+  if (!res.ok) throw new Error(`Gallery share returned ${res.status}`);
+
+  const match = INIT_RE.exec(await res.text());
+  if (!match) throw new Error("Gallery share page has no ipp-init data");
+  const { items = [] } = JSON.parse(match[1]) as { items?: IppItem[] };
+
+  const photo = (id: string, size: string) =>
+    `${GALLERY_BASE_URL}/share/photo/${key}/${id}/${size}`;
+
+  const images = items
+    .filter((item) => item.type === "IMAGE")
+    .map((item) => ({
+      id: item.id,
+      src: photo(item.id, "preview"),
+      alt: "Photo",
+      takenTime: new Date(item.localDateTime || item.fileCreatedAt || 0).getTime(),
+      ...(item.width && item.height
+        ? { width: item.width, height: item.height }
+        : {}),
+    }));
 
   images.sort((a, b) => b.takenTime - a.takenTime);
   return images;

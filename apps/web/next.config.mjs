@@ -24,6 +24,13 @@ const nextConfig = {
         hostname: "j1upd1ez6gz24psx.public.blob.vercel-storage.com",
         pathname: "/**",
       },
+      // Photography gallery: Immich previews via Immich Public Proxy. Grid
+      // tiles go through the optimizer; the lightbox shows the preview as-is.
+      {
+        protocol: "https",
+        hostname: "photos.mtosity.com",
+        pathname: "/share/photo/**",
+      },
     ],
   },
 };

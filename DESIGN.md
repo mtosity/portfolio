@@ -330,14 +330,14 @@ All content sections sit inside a max-width `1400px` container.
 
 - **Header**: Centered section label + italic serif quote ("Shoot the adjective, not the noun.")
 - **Justified grid**: Custom row-based layout algorithm
-  - Aspect ratios come from a precomputed dimensions manifest (`gallery-meta/manifest.json` in Blob, built by `pnpm --filter @mtosity/web build-gallery-manifest`) so rows are stable from first paint — no reflow as images load
+  - Aspect ratios come with the photo list (Immich stores each asset's pixel size) so rows are stable from first paint — no reflow as images load
   - Fills rows to target width with 4px gaps
   - Responsive images per row: 1 (mobile) → 5 (desktop)
-- **Data**: server component with ISR (`revalidate = 300`) passes photos to the client grid — no fetch spinner
-- **Images**: `next/image` with per-tile `sizes` (Vercel image optimization — tiles are ~50 KB AVIF/WebP instead of 6–21 MB originals); native lazy loading, first two rows `priority`
+- **Data**: the "Portfolio" album in Immich (home NAS), published as an Immich share link and served by Immich Public Proxy at `photos.mtosity.com/share/*`. `listGalleryImages()` reads the share page's `ipp-init` JSON (key in `GALLERY_SHARE_KEY`). Server component with ISR (`revalidate = 300`) passes photos to the client grid — no fetch spinner
+- **Images**: `next/image` with per-tile `sizes` (Vercel image optimization of the Immich preview — tiles are ~50 KB AVIF/WebP); native lazy loading, first two rows `priority`
 - **Image hover**: `scale(1.03)` with 0.3s ease transition; hover also preloads the lightbox-size variant
-- **Lightbox modal**: Photos-style black backdrop (`rgba(0,0,0,.88)`, `blur(8px)`) in both appearances, image (12px radius) scales up from 0.92, "Close ✕" as a white-on-glass capsule. Opens instantly with the cached grid thumbnail (blurred 6px) as an underlay while the full-quality variant (q85, ~896px CSS width) streams in
-- **Manifest upkeep**: admin uploads measure dimensions client-side (EXIF-aware `createImageBitmap`) and merge them via `POST /api/admin/gallery/manifest`; deletes prune the entry. Bulk backfill: `pnpm --filter @mtosity/web build-gallery-manifest`
+- **Lightbox modal**: Photos-style black backdrop (`rgba(0,0,0,.88)`, `blur(8px)`) in both appearances, image (12px radius) scales up from 0.92, "Close ✕" as a white-on-glass capsule. Opens instantly with the cached grid thumbnail (blurred 6px) as an underlay while the Immich preview (~1.7K px JPEG, served as-is) streams in
+- **Adding photos**: add them to the Portfolio album in Immich (phone app or web); changes show within 5 minutes. `/admin/photography` lists the album and links to it
 
 ### Notes (`/notes`)
 
@@ -597,7 +597,7 @@ Apple's system hues as `--chart-1..8` (green, blue, orange, pink, purple, teal, 
 | Icons | `react-icons` |
 | Code highlighting | Prism.js (custom light theme overrides) |
 | Analytics | Vercel Analytics |
-| Image hosting | Vercel Blob (photography) |
+| Image hosting | Immich on the home NAS via Immich Public Proxy (photography); Vercel Blob (note images) |
 | Confetti | tsparticles confetti CDN |
 | Package manager | pnpm |
 

@@ -1,10 +1,8 @@
 import Link from "next/link";
 import Image from "next/image";
-import { list } from "@vercel/blob";
+import { listGalleryImages } from "@mtosity/lib/gallery";
 import { listAllNotes } from "@mtosity/lib/notes";
 
-
-const IMAGE_EXTS = [".jpg", ".jpeg", ".png", ".webp"];
 
 function formatDate(iso: string | number) {
   return new Date(iso)
@@ -22,11 +20,9 @@ async function getRecentNotes() {
 
 async function getRecentPhotos() {
   try {
-    const { blobs } = await list({ prefix: "gallery/", limit: 1000 });
-    return blobs
-      .filter((b) => IMAGE_EXTS.some((e) => b.pathname.toLowerCase().endsWith(e)))
-      .map((b) => ({ url: b.url, uploadedAt: new Date(b.uploadedAt).getTime() }))
-      .sort((a, b) => b.uploadedAt - a.uploadedAt);
+    return (await listGalleryImages()).map((p) => ({
+      url: p.src.replace(/\/preview$/, "/thumbnail"),
+    }));
   } catch {
     return null;
   }
@@ -63,7 +59,7 @@ export default async function Dashboard() {
           <span className="dash-action-plus">+</span>
           <span>
             <span className="dash-action-title">Add photo</span>
-            <span className="dash-action-sub">Upload to gallery</span>
+            <span className="dash-action-sub">Portfolio album in Immich</span>
           </span>
         </Link>
       </div>
@@ -107,7 +103,7 @@ export default async function Dashboard() {
             </Link>
           </div>
           {allPhotos === null ? (
-            <p className="dash-error">Could not reach Blob storage.</p>
+            <p className="dash-error">Could not reach the Immich share.</p>
           ) : recentPhotos.length === 0 ? (
             <p className="dash-empty">No photos yet.</p>
           ) : (
@@ -119,7 +115,7 @@ export default async function Dashboard() {
                     alt=""
                     fill
                     sizes="120px"
-                    quality={45}
+                    unoptimized
                     style={{ objectFit: "cover" }}
                   />
                 </Link>
