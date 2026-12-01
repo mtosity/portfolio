@@ -16,12 +16,12 @@ catalog:
   next: 16.4.6
   react: ^19.3.1
   react-dom: ^19.3.1
-  "@types/react": ^19.3.0
+  "@types/react": ^19.3.3
   "@types/react-dom": ^19.3.0
   typescript: ^6.0.0
   framer-motion: ^14.14.0
   sass: ^1.108.2
-  eslint: ^10.0.0
+  eslint: ^10.16.0
   eslint-config-next: 16.4.6
 
 # Security floors for transitive deps (Oct 2026 audit). Each selector stays
