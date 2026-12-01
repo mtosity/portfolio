@@ -21,7 +21,7 @@ async function getRecentNotes() {
 async function getRecentPhotos() {
   try {
     return (await listGalleryImages()).map((p) => ({
-      url: p.src.replace(/\/preview$/, "/thumbnail"),
+      url: p.thumb,
     }));
   } catch {
     return null;

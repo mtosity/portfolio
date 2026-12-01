@@ -17,6 +17,18 @@ type Photo = GalleryImage;
 const useIsomorphicLayoutEffect =
   typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
+// Mirror of next.config deviceSizes/qualities: used to predict the lightbox
+// variant URL so it can be preloaded on hover, before the user clicks.
+const DEVICE_SIZES = [640, 750, 828, 1080, 1200, 1920, 2048, 3840];
+const LIGHTBOX_CSS_WIDTH = 896; // 56rem modal cap
+const LIGHTBOX_QUALITY = 90;
+
+function lightboxVariantUrl(src: string) {
+  const target = LIGHTBOX_CSS_WIDTH * Math.min(window.devicePixelRatio || 1, 4);
+  const w = DEVICE_SIZES.find((s) => s >= target) ?? DEVICE_SIZES[DEVICE_SIZES.length - 1];
+  return `/_next/image?url=${encodeURIComponent(src)}&w=${w}&q=${LIGHTBOX_QUALITY}`;
+}
+
 export default function PhotographyGallery({ photos }: { photos: Photo[] }) {
   const [selectedPhoto, setSelectedPhoto] = useState<{
     photo: Photo;
@@ -24,14 +36,14 @@ export default function PhotographyGallery({ photos }: { photos: Photo[] }) {
   } | null>(null);
   const [lightboxLoaded, setLightboxLoaded] = useState(false);
 
-  // Warm the lightbox image (the Immich preview, served as-is) the moment a
-  // tile is hovered, so it is usually in the HTTP cache when the modal opens.
+  // Warm the lightbox variant (resized from the original) the moment a tile is
+  // hovered, so it is usually in the HTTP cache by the time the modal opens.
   const preloadedLightbox = useRef(new Set<string>());
   const preloadLightbox = useCallback((photo: Photo) => {
     if (preloadedLightbox.current.has(photo.id)) return;
     preloadedLightbox.current.add(photo.id);
     const img = new window.Image();
-    img.src = photo.src;
+    img.src = lightboxVariantUrl(photo.src);
   }, []);
 
   const openLightbox = useCallback((photo: Photo, tile: HTMLElement) => {
@@ -412,7 +424,8 @@ export default function PhotographyGallery({ photos }: { photos: Photo[] }) {
                 alt={selectedPhoto.photo.alt}
                 width={dimsFor(selectedPhoto.photo).width}
                 height={dimsFor(selectedPhoto.photo).height}
-                unoptimized
+                sizes="(max-width: 980px) 92vw, 896px"
+                quality={LIGHTBOX_QUALITY}
                 priority
                 onLoad={() => setLightboxLoaded(true)}
                 style={{

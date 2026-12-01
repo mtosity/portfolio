@@ -72,7 +72,7 @@ export default async function AdminPhotography() {
               }}
             >
               <Image
-                src={p.src.replace(/\/preview$/, "/thumbnail")}
+                src={p.thumb}
                 alt={p.alt}
                 fill
                 sizes="150px"

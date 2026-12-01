@@ -9,8 +9,11 @@
 
 export interface GalleryImage {
   id: string;
-  /** Immich "preview" (JPEG, ~1.5-1.7K px on the long side); grid + lightbox. */
+  /** The untouched original. Pages show it through next/image, which resizes
+   *  it per device; never use it as a plain <img> (originals can be 20+ MB). */
   src: string;
+  /** Immich's small webp thumbnail (250 px), for admin lists. */
+  thumb: string;
   alt: string;
   takenTime: number;
   width?: number;
@@ -74,7 +77,8 @@ export async function listGalleryImages(): Promise<GalleryImage[]> {
     .filter((item) => item.type === "IMAGE")
     .map((item) => ({
       id: item.id,
-      src: photo(item.id, "preview"),
+      src: photo(item.id, "original"),
+      thumb: photo(item.id, "thumbnail"),
       alt: "Photo",
       takenTime: new Date(item.localDateTime || item.fileCreatedAt || 0).getTime(),
       ...(item.width && item.height

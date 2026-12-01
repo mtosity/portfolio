@@ -13,6 +13,8 @@ const nextConfig = {
     ],
   },
   images: {
+    // 75 for grid tiles, 90 for the lightbox (PhotographyGallery mirrors this).
+    qualities: [75, 90],
     remotePatterns: [
       {
         protocol: "https",
@@ -24,8 +26,8 @@ const nextConfig = {
         hostname: "j1upd1ez6gz24psx.public.blob.vercel-storage.com",
         pathname: "/**",
       },
-      // Photography gallery: Immich previews via Immich Public Proxy. Grid
-      // tiles go through the optimizer; the lightbox shows the preview as-is.
+      // Photography gallery: originals from the Immich share (Immich Public
+      // Proxy), resized here for grid tiles and the lightbox.
       {
         protocol: "https",
         hostname: "photos.mtosity.com",

@@ -334,9 +334,9 @@ All content sections sit inside a max-width `1400px` container.
   - Fills rows to target width with 4px gaps
   - Responsive images per row: 1 (mobile) → 5 (desktop)
 - **Data**: the "Portfolio" album in Immich (home NAS), published as an Immich share link and served by Immich Public Proxy at `photos.mtosity.com/share/*`. `listGalleryImages()` reads the share page's `ipp-init` JSON (key in `GALLERY_SHARE_KEY`). Server component with ISR (`revalidate = 300`) passes photos to the client grid — no fetch spinner
-- **Images**: `next/image` with per-tile `sizes` (Vercel image optimization of the Immich preview — tiles are ~50 KB AVIF/WebP); native lazy loading, first two rows `priority`
+- **Images**: `next/image` with per-tile `sizes` (Vercel image optimization of the untouched Immich original — tiles are ~50 KB AVIF/WebP); native lazy loading, first two rows `priority`
 - **Image hover**: `scale(1.03)` with 0.3s ease transition; hover also preloads the lightbox-size variant
-- **Lightbox modal**: Photos-style black backdrop (`rgba(0,0,0,.88)`, `blur(8px)`) in both appearances, image (12px radius) scales up from 0.92, "Close ✕" as a white-on-glass capsule. Opens instantly with the cached grid thumbnail (blurred 6px) as an underlay while the Immich preview (~1.7K px JPEG, served as-is) streams in
+- **Lightbox modal**: Photos-style black backdrop (`rgba(0,0,0,.88)`, `blur(8px)`) in both appearances, image (12px radius) scales up from 0.92, "Close ✕" as a white-on-glass capsule. Opens instantly with the cached grid thumbnail (blurred 6px) as an underlay while a q90 variant resized from the original (`sizes` 92vw / 896px, preloaded on hover) streams in
 - **Adding photos**: `/admin/photography` uploads originals untouched (no resize or re-encode) into the Portfolio album: the browser sends 4 MB chunks to `/api/admin/gallery/upload`, which relays them to Immich Public Proxy's upload service (`photos.mtosity.com/upload`, Access service token only) using a secret upload-enabled share link; the gallery cache is expired on success. Photos can also be added or removed in Immich directly (shows within 5 minutes)
 
 ### Notes (`/notes`)
