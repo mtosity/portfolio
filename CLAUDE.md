@@ -52,7 +52,7 @@ The original 5 hand-written `.tsx` posts were **migrated into the database on 20
 
 ## Deployment
 
-Single Vercel project. Root `vercel.json` builds the workspace (`turbo run build`) with output at `apps/web/.next`. Requires `BLOB_READ_WRITE_TOKEN` (note images), `GALLERY_SHARE_KEY` (Immich share link for the photography album), Neon Postgres (`DATABASE_URL`), and `AUTH_*` (NextAuth GitHub).
+Single Vercel project. Root `vercel.json` builds the workspace (`turbo run build`) with output at `apps/web/.next`. Requires `BLOB_READ_WRITE_TOKEN` (note images), `GALLERY_SHARE_KEY` (Immich share link for the photography album), `GALLERY_UPLOAD_KEY` + `GALLERY_UPLOAD_ACCESS_ID`/`_SECRET` (admin photo uploads), Neon Postgres (`DATABASE_URL`), and `AUTH_*` (NextAuth GitHub).
 
 ## Design Documentation
 

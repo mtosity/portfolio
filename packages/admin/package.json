@@ -10,7 +10,8 @@
     "./api/blog": "./src/api/blog.ts",
     "./api/blog-post": "./src/api/blog-post.ts",
     "./api/blog-definitions": "./src/api/blog-definitions.ts",
-    "./api/upload": "./src/api/upload.ts"
+    "./api/upload": "./src/api/upload.ts",
+    "./api/gallery-upload": "./src/api/gallery-upload.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

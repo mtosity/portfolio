@@ -17,6 +17,9 @@ export interface GalleryImage {
   height?: number;
 }
 
+/** Cache tag on the album fetch; admin uploads expire it. */
+export const GALLERY_TAG = "gallery";
+
 export const GALLERY_BASE_URL =
   process.env.GALLERY_BASE_URL || "https://photos.mtosity.com";
 
@@ -42,9 +45,10 @@ export async function listGalleryImages(): Promise<GalleryImage[]> {
   if (!key) throw new Error("GALLERY_SHARE_KEY is not set");
 
   // `next` is Next.js's fetch extension (this package has no Next types).
-  const init: RequestInit & { next?: { revalidate?: number } } = {
-    // Album edits show up within 5 minutes (matches the page's ISR window).
-    next: { revalidate: 300 },
+  const init: RequestInit & { next?: { revalidate?: number; tags?: string[] } } = {
+    // Album edits show up within 5 minutes (matches the page's ISR window);
+    // admin uploads expire the tag so theirs show up at once.
+    next: { revalidate: 300, tags: [GALLERY_TAG] },
     signal: AbortSignal.timeout(15_000),
   };
   const res = await fetch(`${GALLERY_BASE_URL}/share/${key}`, init);

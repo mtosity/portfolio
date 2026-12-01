@@ -1,8 +1,10 @@
 import Image from "next/image";
 import { GALLERY_ALBUM_URL, listGalleryImages } from "@mtosity/lib/gallery";
+import GalleryUploader from "../components/GalleryUploader";
 
-// The gallery is the "Portfolio" album in Immich (photos.mtosity.com). Add,
-// remove or reorder photos there; the site picks changes up within 5 minutes.
+// The gallery is the "Portfolio" album in Immich (photos.mtosity.com). Uploads
+// here go into that album as untouched originals and show up at once; remove
+// photos in Immich (the site picks that up within 5 minutes).
 async function getPhotos() {
   try {
     return await listGalleryImages();
@@ -36,9 +38,12 @@ export default async function AdminPhotography() {
         )}
       </div>
 
+      <GalleryUploader />
+
       <p style={{ ...text, marginBottom: "1.5rem" }}>
-        Photos come from the Portfolio album in Immich. Add or remove them there
-        (phone app or web); the gallery updates within 5 minutes.{" "}
+        Photos live in the Portfolio album in Immich. To remove or reorder
+        them, use Immich (phone app or web); the gallery updates within 5
+        minutes.{" "}
         <a href={GALLERY_ALBUM_URL} target="_blank" rel="noreferrer" style={{ color: "var(--fg)" }}>
           Open album in Immich →
         </a>

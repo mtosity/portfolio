@@ -337,7 +337,7 @@ All content sections sit inside a max-width `1400px` container.
 - **Images**: `next/image` with per-tile `sizes` (Vercel image optimization of the Immich preview — tiles are ~50 KB AVIF/WebP); native lazy loading, first two rows `priority`
 - **Image hover**: `scale(1.03)` with 0.3s ease transition; hover also preloads the lightbox-size variant
 - **Lightbox modal**: Photos-style black backdrop (`rgba(0,0,0,.88)`, `blur(8px)`) in both appearances, image (12px radius) scales up from 0.92, "Close ✕" as a white-on-glass capsule. Opens instantly with the cached grid thumbnail (blurred 6px) as an underlay while the Immich preview (~1.7K px JPEG, served as-is) streams in
-- **Adding photos**: add them to the Portfolio album in Immich (phone app or web); changes show within 5 minutes. `/admin/photography` lists the album and links to it
+- **Adding photos**: `/admin/photography` uploads originals untouched (no resize or re-encode) into the Portfolio album: the browser sends 4 MB chunks to `/api/admin/gallery/upload`, which relays them to Immich Public Proxy's upload service (`photos.mtosity.com/upload`, Access service token only) using a secret upload-enabled share link; the gallery cache is expired on success. Photos can also be added or removed in Immich directly (shows within 5 minutes)
 
 ### Notes (`/notes`)
 
