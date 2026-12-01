@@ -50,8 +50,17 @@ export async function listGalleryImages(): Promise<GalleryImage[]> {
   const res = await fetch(`${GALLERY_BASE_URL}/share/${key}`, init);
   if (!res.ok) throw new Error(`Gallery share returned ${res.status}`);
 
-  const match = INIT_RE.exec(await res.text());
-  if (!match) throw new Error("Gallery share page has no ipp-init data");
+  const html = await res.text();
+  const match = INIT_RE.exec(html);
+  if (!match) {
+    // Usually something in front of the proxy (Cloudflare Access login, a
+    // bot challenge) answered instead; say which page we actually got.
+    const title = /<title>([^<]*)<\/title>/i.exec(html)?.[1]?.trim();
+    const host = new URL(res.url || GALLERY_BASE_URL).host;
+    throw new Error(
+      `Gallery share page has no ipp-init data (got ${host}, title "${title ?? "?"}")`,
+    );
+  }
   const { items = [] } = JSON.parse(match[1]) as { items?: IppItem[] };
 
   const photo = (id: string, size: string) =>
