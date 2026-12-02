@@ -144,8 +144,22 @@ async function uploadFile(file, album, onProgress = () => {}) {
     size: String(info.size),
   });
   const base = "/api/admin/gallery/upload";
+  const contentType = MIME[ext] || "application/octet-stream";
+
+  // The upload service only chunks files larger than its chunk size (4 MiB);
+  // smaller ones go up whole, in one request that fits Vercel's 4.5 MB cap.
+  if (info.size <= CHUNK) {
+    const { data } = await api("POST", `${base}?${query}&single=1`, {
+      body: await readFile(file),
+      headers: { "Content-Type": contentType },
+    });
+    if (!data?.status) fail("Unexpected reply from upload service");
+    onProgress(1);
+    return data;
+  }
+
   const { data: started } = await api("POST", `${base}?${query}`, {
-    headers: { "Content-Type": MIME[ext] || "application/octet-stream" },
+    headers: { "Content-Type": contentType },
   });
   if (!started?.id || !started?.chunkSize) fail("Upload service gave no upload id");
   const size = Math.min(started.chunkSize, CHUNK);
@@ -220,7 +234,7 @@ async function readImageCache() {
 async function uploadNoteImage(file) {
   const digest = await sha256(file);
   const cache = await readImageCache();
-  if (cache[digest]) return { status: "duplicate", ...cache[digest] };
+  if (cache[digest]) return { status: "duplicate", cached: true, ...cache[digest] };
   const result = await uploadFile(file, "notes", progressLine(path.basename(file)));
   clearLine();
   if (!result.url) fail(`${file}: the site returned no image URL`);
@@ -242,8 +256,9 @@ async function uploadMarkdownImages(markdown, baseDir) {
     if (/^(https?:|data:)/i.test(src) || uploads.has(src)) continue;
     const file = path.resolve(baseDir, decodeURI(src));
     await checkFiles([file], NOTE_IMAGE_EXTS);
-    uploads.set(src, (await uploadNoteImage(file)).url);
-    console.error(`uploaded ${src}`);
+    const result = await uploadNoteImage(file);
+    uploads.set(src, result.url);
+    console.error(`${result.cached ? "reused" : "uploaded"} ${src}`);
   }
   return markdown.replace(LOCAL_IMAGE, (all, alt, src, title = "") =>
     uploads.has(src) ? `![${alt}](${uploads.get(src)}${title})` : all,

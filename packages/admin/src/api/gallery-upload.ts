@@ -24,6 +24,7 @@ import { isAdmin } from "./guard";
 // GALLERY_UPLOAD_ACCESS_ID/SECRET service token reach /upload.
 //
 // Protocol (IPP upload service 4.x, chunked):
+//   POST ?filename&fileCreatedAt&fileModifiedAt  (whole file, <= 4 MiB)  -> { status }
 //   POST start?filename&fileCreatedAt&fileModifiedAt&size  -> { id, chunkSize }
 //   PUT  <id>?offset=N  (chunk bytes)  -> { offset } | final { status }
 //   DELETE <id>  aborts; a 409 carries the offset to continue from.
@@ -107,8 +108,59 @@ function unauthorized() {
 }
 
 const QUERY_FIELDS = ["filename", "fileCreatedAt", "fileModifiedAt", "size"];
+const NO_STORE = { "Cache-Control": "no-store" };
 
-// POST /api/admin/gallery/upload?album= — open a chunked upload for one file.
+/** Our own failures. 500, not 502: Cloudflare in front of the site swaps a
+ *  502 body for its own error page, which would hide the message. */
+function failed(what: string, error: unknown) {
+  console.error(`Gallery upload ${what} failed:`, error);
+  const reason = error instanceof Error ? error.message : String(error);
+  return NextResponse.json({ error: `Upload ${what} failed: ${reason}` }, { status: 500 });
+}
+
+/**
+ * Turn the upload service's final answer ({ status }) into ours. Gallery:
+ * refresh the pages that show it. Notes: find the image the upload added
+ * (`before` is the album listing taken just before the bytes went up).
+ */
+async function finish(album: Album, response: NextResponse, before: Set<string> | null) {
+  const reply = (await response.clone().json().catch(() => null)) as { status?: string } | null;
+  if (!reply?.status) return response;
+  if (album === "gallery") {
+    revalidateTag(GALLERY_TAG, { expire: 0 });
+    revalidatePath("/photography");
+    revalidatePath("/admin/photography");
+    return response;
+  }
+  if (!before) {
+    return NextResponse.json(
+      { error: "Uploaded, but the last chunk was not marked last=1, so its URL is unknown" },
+      { status: 400, headers: NO_STORE },
+    );
+  }
+  const added = await waitForNewImages(before);
+  if (added.length !== 1) {
+    return NextResponse.json(
+      {
+        error:
+          added.length === 0
+            ? "This image is already in the Notes album; reuse its URL from the note it is in"
+            : "Several images reached the Notes album at once; upload again one at a time",
+      },
+      { status: 422, headers: NO_STORE },
+    );
+  }
+  return NextResponse.json(
+    { status: reply.status, id: added[0], url: noteImageUrl(added[0]) },
+    { headers: NO_STORE },
+  );
+}
+
+// POST /api/admin/gallery/upload?album=&filename=&size=…
+//   - without `single`: open a chunked upload ({ id, chunkSize }).
+//   - with `single=1`: the body is the whole file (at most the service's
+//     chunk size, 4 MiB; it refuses to chunk anything smaller) and the reply
+//     is the final answer.
 export async function startUpload(req: Request) {
   if (!(await isAdmin())) return unauthorized();
   const album = albumOf(req);
@@ -122,23 +174,43 @@ export async function startUpload(req: Request) {
   if (!query.get("filename") || !query.get("size")) {
     return NextResponse.json({ error: "filename and size are required" }, { status: 400 });
   }
+  const contentType = req.headers.get("content-type") || "application/octet-stream";
+
+  if (incoming.get("single") !== "1") {
+    try {
+      const upstream = await fetch(`${upstreamBase(album)}/start?${query}`, {
+        method: "POST",
+        headers: upstreamHeaders(contentType),
+        redirect: "manual",
+        cache: "no-store",
+      });
+      return relay(upstream);
+    } catch (error) {
+      return failed("start", error);
+    }
+  }
+
   try {
-    const upstream = await fetch(`${upstreamBase(album)}/start?${query}`, {
+    const before = album === "notes" ? await listNoteImageIds() : null;
+    const body = await req.arrayBuffer();
+    query.delete("size"); // the single-request endpoint reads Content-Length
+    const upstream = await fetch(`${upstreamBase(album)}?${query}`, {
       method: "POST",
-      headers: upstreamHeaders(req.headers.get("content-type") || "application/octet-stream"),
+      headers: upstreamHeaders(contentType),
+      body,
       redirect: "manual",
       cache: "no-store",
     });
-    return relay(upstream);
+    const response = await relay(upstream);
+    return upstream.ok ? finish(album, response, before) : response;
   } catch (error) {
-    console.error("Gallery upload start failed:", error);
-    return NextResponse.json({ error: "Could not reach the upload service" }, { status: 502 });
+    return failed("request", error);
   }
 }
 
 const ID_PATTERN = /^[0-9a-f]{32}$/;
 
-// PUT /api/admin/gallery/upload/<id>?offset=N — relay one chunk.
+// PUT /api/admin/gallery/upload/<id>?album=&offset=N[&last=1] — relay one chunk.
 export async function sendChunk(req: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!(await isAdmin())) return unauthorized();
   const album = albumOf(req);
@@ -163,45 +235,9 @@ export async function sendChunk(req: Request, { params }: { params: Promise<{ id
       cache: "no-store",
     });
     const response = await relay(upstream);
-    if (!upstream.ok) return response;
-    // The last chunk answers with Immich's result.
-    const reply = (await response.clone().json().catch(() => null)) as
-      | { status?: string; id?: string }
-      | null;
-    if (!reply?.status) return response;
-    if (album === "notes") {
-      const noStore = { "Cache-Control": "no-store" };
-      if (!before) {
-        return NextResponse.json(
-          { error: "Uploaded, but the last chunk was not marked last=1, so its URL is unknown" },
-          { status: 400, headers: noStore },
-        );
-      }
-      const added = await waitForNewImages(before);
-      if (added.length !== 1) {
-        return NextResponse.json(
-          {
-            error:
-              added.length === 0
-                ? "This image is already in the Notes album; reuse its URL from the note it is in"
-                : "Several images reached the Notes album at once; upload again one at a time",
-          },
-          { status: 422, headers: noStore },
-        );
-      }
-      return NextResponse.json(
-        { status: reply.status, id: added[0], url: noteImageUrl(added[0]) },
-        { headers: noStore },
-      );
-    }
-    // Show the new photo on the gallery right away.
-    revalidateTag(GALLERY_TAG, { expire: 0 });
-    revalidatePath("/photography");
-    revalidatePath("/admin/photography");
-    return response;
+    return upstream.ok ? finish(album, response, before) : response;
   } catch (error) {
-    console.error("Gallery upload chunk failed:", error);
-    return NextResponse.json({ error: "Could not reach the upload service" }, { status: 502 });
+    return failed("chunk", error);
   }
 }
 

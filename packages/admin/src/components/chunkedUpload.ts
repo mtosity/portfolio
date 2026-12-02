@@ -1,5 +1,5 @@
-// Sends an original to an Immich album, unmodified, in chunks small enough
-// for Vercel's 4.5 MB request cap. See api/gallery-upload.ts. Used by the
+// Sends an original to an Immich album, unmodified: whole if it is at most
+// 4 MiB, otherwise in chunks small enough for Vercel's 4.5 MB request cap. See api/gallery-upload.ts. Used by the
 // gallery uploader and by the rich-text editors' image button.
 
 export type UploadAlbum = "gallery" | "notes";
@@ -53,9 +53,24 @@ export async function uploadFile(
     fileModifiedAt: stamp,
     size: String(file.size),
   });
+  const contentType = file.type || "application/octet-stream";
+
+  // The upload service only chunks files larger than its chunk size (4 MiB);
+  // smaller ones go up whole, in one request that fits Vercel's 4.5 MB cap.
+  if (file.size <= MAX_CHUNK) {
+    const res = await send(`${API}?${query}&single=1`, {
+      method: "POST",
+      headers: { "Content-Type": contentType },
+      body: file,
+    });
+    if (!res.ok) throw new Error(await errorText(res));
+    onProgress(1);
+    return (await res.json()) as UploadResult;
+  }
+
   const started = await send(`${API}?${query}`, {
     method: "POST",
-    headers: { "Content-Type": file.type || "application/octet-stream" },
+    headers: { "Content-Type": contentType },
   });
   if (!started.ok) throw new Error(await errorText(started));
   const { id, chunkSize } = (await started.json()) as { id?: string; chunkSize?: number };
