@@ -5,6 +5,7 @@ import { useEditor, EditorContent, type Editor, type Extensions } from "@tiptap/
 import StarterKit from "@tiptap/starter-kit";
 import Link from "@tiptap/extension-link";
 import Image from "@tiptap/extension-image";
+import { uploadFile } from "./chunkedUpload";
 
 /**
  * The Tiptap surface shared by the note editor and the blog editor.
@@ -65,13 +66,10 @@ export function promptForLink(editor: Editor) {
   editor.chain().focus().setLink({ href: url }).run();
 }
 
-/** Upload through the existing owner-auth-gated admin endpoint. */
+/** Upload the original to the Immich "Notes" album; returns its public URL. */
 export async function uploadEditorImage(file: File): Promise<string> {
-  const fd = new FormData();
-  fd.append("file", file);
-  const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
-  if (!res.ok) throw new Error("upload failed");
-  const { url } = (await res.json()) as { url: string };
+  const { url } = await uploadFile(file, "notes");
+  if (!url) throw new Error("upload failed");
   return url;
 }
 

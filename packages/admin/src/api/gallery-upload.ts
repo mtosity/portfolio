@@ -1,28 +1,45 @@
 import { NextResponse } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
-import { GALLERY_BASE_URL, GALLERY_TAG } from "@mtosity/lib/gallery";
-import { auth } from "../auth";
+import { GALLERY_BASE_URL, GALLERY_TAG, noteImageUrl } from "@mtosity/lib/gallery";
+import { isAdmin } from "./guard";
 
-// Admin photo uploads go to the Portfolio album in Immich, byte-for-byte
+// Admin photo uploads go to an Immich album, byte-for-byte
 // (originals are never resized or re-encoded). Vercel caps a request body at
 // 4.5 MB, so the browser sends each file in 4 MB chunks to these routes, and
 // they relay every chunk to Immich Public Proxy's upload service
 // (photos.mtosity.com/upload), which streams the reassembled file into Immich.
 //
+// Every call carries `album`:
+//   gallery (default) -> "Portfolio", the /photography page
+//   notes             -> "Notes", images inside notes and blog posts
+//
 // The upload service only accepts files for a share link that allows uploads:
-// GALLERY_UPLOAD_KEY is a second, secret share link of the Portfolio album
-// (the public gallery key cannot upload). Cloudflare Access lets only the
+// GALLERY_UPLOAD_KEY / NOTES_UPLOAD_KEY are secret share links of those albums
+// (the public view keys cannot upload). Cloudflare Access lets only the
 // GALLERY_UPLOAD_ACCESS_ID/SECRET service token reach /upload.
 //
 // Protocol (IPP upload service 4.x, chunked):
 //   POST start?filename&fileCreatedAt&fileModifiedAt&size  -> { id, chunkSize }
 //   PUT  <id>?offset=N  (chunk bytes)  -> { offset } | final { status, id }
 //   DELETE <id>  aborts; a 409 carries the offset to continue from.
+// For album=notes the final reply also carries `url`, the image's public URL.
 
-function upstreamBase() {
-  const key = process.env.GALLERY_UPLOAD_KEY;
-  if (!key) throw new Error("GALLERY_UPLOAD_KEY is not set");
+type Album = "gallery" | "notes";
+
+function albumOf(req: Request): Album | null {
+  const album = new URL(req.url).searchParams.get("album") || "gallery";
+  return album === "gallery" || album === "notes" ? album : null;
+}
+
+function upstreamBase(album: Album) {
+  const name = album === "notes" ? "NOTES_UPLOAD_KEY" : "GALLERY_UPLOAD_KEY";
+  const key = process.env[name];
+  if (!key) throw new Error(`${name} is not set`);
   return `${GALLERY_BASE_URL}/upload/share/${encodeURIComponent(key)}/upload`;
+}
+
+function badAlbum() {
+  return NextResponse.json({ error: "album must be gallery or notes" }, { status: 400 });
 }
 
 function upstreamHeaders(contentType?: string | null): HeadersInit {
@@ -66,9 +83,11 @@ function unauthorized() {
 
 const QUERY_FIELDS = ["filename", "fileCreatedAt", "fileModifiedAt", "size"];
 
-// POST /api/admin/gallery/upload — open a chunked upload for one file.
+// POST /api/admin/gallery/upload?album= — open a chunked upload for one file.
 export async function startUpload(req: Request) {
-  if (!(await auth())) return unauthorized();
+  if (!(await isAdmin())) return unauthorized();
+  const album = albumOf(req);
+  if (!album) return badAlbum();
   const incoming = new URL(req.url).searchParams;
   const query = new URLSearchParams();
   for (const field of QUERY_FIELDS) {
@@ -79,7 +98,7 @@ export async function startUpload(req: Request) {
     return NextResponse.json({ error: "filename and size are required" }, { status: 400 });
   }
   try {
-    const upstream = await fetch(`${upstreamBase()}/start?${query}`, {
+    const upstream = await fetch(`${upstreamBase(album)}/start?${query}`, {
       method: "POST",
       headers: upstreamHeaders(req.headers.get("content-type") || "application/octet-stream"),
       redirect: "manual",
@@ -96,7 +115,9 @@ const ID_PATTERN = /^[0-9a-f]{32}$/;
 
 // PUT /api/admin/gallery/upload/<id>?offset=N — relay one chunk.
 export async function sendChunk(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await auth())) return unauthorized();
+  if (!(await isAdmin())) return unauthorized();
+  const album = albumOf(req);
+  if (!album) return badAlbum();
   const { id } = await params;
   const offset = new URL(req.url).searchParams.get("offset");
   if (!ID_PATTERN.test(id) || !offset || !/^\d+$/.test(offset)) {
@@ -106,7 +127,7 @@ export async function sendChunk(req: Request, { params }: { params: Promise<{ id
     // Chunks are at most 4 MB, so buffering one is fine (and gives the
     // upload service an exact Content-Length).
     const body = await req.arrayBuffer();
-    const upstream = await fetch(`${upstreamBase()}/${id}?offset=${offset}`, {
+    const upstream = await fetch(`${upstreamBase(album)}/${id}?offset=${offset}`, {
       method: "PUT",
       headers: upstreamHeaders("application/octet-stream"),
       body,
@@ -114,15 +135,25 @@ export async function sendChunk(req: Request, { params }: { params: Promise<{ id
       cache: "no-store",
     });
     const response = await relay(upstream);
-    if (upstream.ok) {
-      // The last chunk answers with Immich's result: show the photo right away.
-      const reply = (await response.clone().json().catch(() => null)) as { status?: string } | null;
-      if (reply?.status) {
-        revalidateTag(GALLERY_TAG, { expire: 0 });
-        revalidatePath("/photography");
-        revalidatePath("/admin/photography");
+    if (!upstream.ok) return response;
+    // The last chunk answers with Immich's result.
+    const reply = (await response.clone().json().catch(() => null)) as
+      | { status?: string; id?: string }
+      | null;
+    if (!reply?.status) return response;
+    if (album === "notes") {
+      if (!reply.id) {
+        return NextResponse.json({ error: "Immich gave no asset id" }, { status: 502 });
       }
+      return NextResponse.json(
+        { ...reply, url: noteImageUrl(reply.id) },
+        { headers: { "Cache-Control": "no-store" } },
+      );
     }
+    // Show the new photo on the gallery right away.
+    revalidateTag(GALLERY_TAG, { expire: 0 });
+    revalidatePath("/photography");
+    revalidatePath("/admin/photography");
     return response;
   } catch (error) {
     console.error("Gallery upload chunk failed:", error);
@@ -131,12 +162,14 @@ export async function sendChunk(req: Request, { params }: { params: Promise<{ id
 }
 
 // DELETE /api/admin/gallery/upload/<id> — abandon an upload.
-export async function abortUpload(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await auth())) return unauthorized();
+export async function abortUpload(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  if (!(await isAdmin())) return unauthorized();
+  const album = albumOf(req);
+  if (!album) return badAlbum();
   const { id } = await params;
   if (!ID_PATTERN.test(id)) return NextResponse.json({ error: "Bad upload id" }, { status: 400 });
   try {
-    const upstream = await fetch(`${upstreamBase()}/${id}`, {
+    const upstream = await fetch(`${upstreamBase(album)}/${id}`, {
       method: "DELETE",
       headers: upstreamHeaders(),
       redirect: "manual",

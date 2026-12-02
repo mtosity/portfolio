@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { auth } from "../auth";
+import { isAdmin } from "./guard";
 import {
   createPost,
   listAllPosts,
@@ -8,8 +8,7 @@ import {
 
 // GET /api/admin/blog — list every post (including drafts) for the editor.
 export async function GET() {
-  const session = await auth();
-  if (!session) {
+  if (!(await isAdmin())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {
@@ -22,8 +21,7 @@ export async function GET() {
 
 // POST /api/admin/blog — create a post (defaults to a draft).
 export async function POST(req: Request) {
-  const session = await auth();
-  if (!session) {
+  if (!(await isAdmin())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {

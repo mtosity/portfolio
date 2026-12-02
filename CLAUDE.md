@@ -10,6 +10,7 @@ Turborepo + pnpm workspace. **Package manager: pnpm** (not npm or yarn).
 - `packages/design-system` (`@mtosity/design-system`) — design tokens (`src/tokens.css`, Tailwind v4 `@theme static` + `:root` vars), reusable UI (SlideTabs, ThemeToggle, AccentButton, ConfirmDialog, Reveal, SectionHeader, buttons), hooks (`useIsMobile`/`useMediaQuery`), and utility classes (`.chip`, `.link-hover`, `.theme-light-scope`). Dark theme = `[data-theme="dark"]` on `<html>` (toggle + no-flash script in the web app's root layout); Tailwind's `dark:` variant is remapped to that attribute via `@custom-variant` in tokens.css. See DESIGN.md → "Dark Theme". Gotcha: the next/font variable classes must stay on `<html>` (not `<body>`) so `:root` aliases like `--font-heading` can resolve them.
 - `packages/lib` (`@mtosity/lib`) — shared utils/constants via subpath exports: `constants` (SITE_URL etc.), `db` (Neon), `notes`, `blog`, `blog-definitions`, `jsonld`.
 - `packages/admin` (`@mtosity/admin`) — NextAuth (GitHub, owner-only) config at `./auth`, admin pages (barrel export), admin API handlers at `./api/*`.
+- `packages/cli` (`@mtosity/cli`) — the `mtosity` command: create/edit notes, upload note images and gallery photos through the admin API with `Authorization: Bearer $ADMIN_API_TOKEN` (checked in `packages/admin/src/api/guard.ts`; every admin API route accepts the session or the token). Plain Node ESM, no build step. See its README.
 - `packages/typescript-config` — shared tsconfig bases (`base`, `nextjs`, `react-library`) and ambient types (`css-modules.d.ts`, `styled-jsx.d.ts`) referenced via each package's tsconfig `files`.
 
 All packages are source-only (no build step) and listed in `transpilePackages` in `apps/web/next.config.mjs`. Shared dependency versions live in the pnpm `catalog:` in `pnpm-workspace.yaml`.
@@ -52,7 +53,7 @@ The original 5 hand-written `.tsx` posts were **migrated into the database on 20
 
 ## Deployment
 
-Single Vercel project. Root `vercel.json` builds the workspace (`turbo run build`) with output at `apps/web/.next`. Requires `BLOB_READ_WRITE_TOKEN` (note images), `GALLERY_SHARE_KEY` (Immich share link for the photography album), `GALLERY_UPLOAD_KEY` + `GALLERY_UPLOAD_ACCESS_ID`/`_SECRET` (admin photo uploads), Neon Postgres (`DATABASE_URL`), and `AUTH_*` (NextAuth GitHub).
+Single Vercel project. Root `vercel.json` builds the workspace (`turbo run build`) with output at `apps/web/.next`. Requires `GALLERY_SHARE_KEY` (Immich share link for the photography album), `GALLERY_UPLOAD_KEY` + `GALLERY_UPLOAD_ACCESS_ID`/`_SECRET` (admin photo uploads), `NOTES_SHARE_KEY` + `NOTES_UPLOAD_KEY` (the Immich "Notes" album that holds images in notes and blog posts), `ADMIN_API_TOKEN` (bearer token for the `mtosity` CLI), Neon Postgres (`DATABASE_URL`), and `AUTH_*` (NextAuth GitHub).
 
 ## Design Documentation
 

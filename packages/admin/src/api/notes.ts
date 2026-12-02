@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
-import { auth } from "../auth";
+import { isAdmin } from "./guard";
 import { createNote, listAllNotes, type NoteInput } from "@mtosity/lib/notes";
 
 
 // GET /api/admin/notes — list every note (including drafts) for the editor.
 export async function GET() {
-  const session = await auth();
-  if (!session) {
+  if (!(await isAdmin())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {
@@ -19,8 +18,7 @@ export async function GET() {
 
 // POST /api/admin/notes — create a note.
 export async function POST(req: Request) {
-  const session = await auth();
-  if (!session) {
+  if (!(await isAdmin())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {

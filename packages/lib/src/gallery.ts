@@ -31,6 +31,22 @@ export const GALLERY_ALBUM_URL =
   process.env.GALLERY_ALBUM_URL ||
   `${GALLERY_BASE_URL}/albums/6b4376e4-dacc-41c3-8d75-459235d70974`;
 
+// Images inside notes and blog posts live in a second album ("Notes"),
+// published by its own share link (NOTES_SHARE_KEY). A note stores the
+// original's URL wrapped in the site's image optimizer, so readers get a
+// 1920px q90 copy instead of a 20 MB original in a plain <img>.
+const NOTE_IMAGE_WIDTH = 1920;
+const NOTE_IMAGE_QUALITY = 90; // must be listed in images.qualities
+// The serving host (mtosity.com 308-redirects here), so no hop per image.
+const NOTE_IMAGE_HOST = "https://www.mtosity.com";
+
+export function noteImageUrl(assetId: string): string {
+  const key = process.env.NOTES_SHARE_KEY;
+  if (!key) throw new Error("NOTES_SHARE_KEY is not set");
+  const original = `${GALLERY_BASE_URL}/share/photo/${key}/${assetId}/original`;
+  return `${NOTE_IMAGE_HOST}/_next/image?url=${encodeURIComponent(original)}&w=${NOTE_IMAGE_WIDTH}&q=${NOTE_IMAGE_QUALITY}`;
+}
+
 interface IppItem {
   id: string;
   type: string;

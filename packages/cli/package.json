@@ -1,0 +1,16 @@
+{
+  "name": "@mtosity/cli",
+  "version": "1.0.0",
+  "private": true,
+  "description": "mtosity: create notes and upload images to mtosity.com from the terminal",
+  "type": "module",
+  "bin": {
+    "mtosity": "./bin/mtosity.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "marked": "^18.0.0"
+  }
+}

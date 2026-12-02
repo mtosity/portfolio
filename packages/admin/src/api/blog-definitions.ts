@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { auth } from "../auth";
+import { isAdmin } from "./guard";
 import {
   deleteCodeExample,
   deleteDefinition,
@@ -27,8 +27,7 @@ function isAnchorKind(value: unknown): value is AnchorKind {
 
 // GET /api/admin/blog-definitions — every definition and code example.
 export async function GET() {
-  const session = await auth();
-  if (!session) {
+  if (!(await isAdmin())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {
@@ -47,8 +46,7 @@ export async function GET() {
 
 // POST /api/admin/blog-definitions — create or replace one entry (upsert on key).
 export async function POST(req: Request) {
-  const session = await auth();
-  if (!session) {
+  if (!(await isAdmin())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {
@@ -102,8 +100,7 @@ export const PUT = POST;
 
 // DELETE /api/admin/blog-definitions?kind=definition&key=foo
 export async function DELETE(req: Request) {
-  const session = await auth();
-  if (!session) {
+  if (!(await isAdmin())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const { searchParams } = new URL(req.url);
