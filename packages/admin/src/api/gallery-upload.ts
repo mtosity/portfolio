@@ -48,6 +48,21 @@ function upstreamBase(album: Album) {
   return `${GALLERY_BASE_URL}/upload/share/${encodeURIComponent(key)}/upload`;
 }
 
+// Immich Public Proxy caches each share's album listing for
+// ipp.shareCacheTime (2 s on ovh-nas), so a new image can take that long to
+// show up in it. Poll a little past that before deciding nothing was added.
+const LISTING_POLL_MS = 1_000;
+const LISTING_POLLS = 8;
+
+async function waitForNewImages(before: Set<string>) {
+  for (let poll = 0; poll < LISTING_POLLS; poll++) {
+    const added = [...(await listNoteImageIds())].filter((asset) => !before.has(asset));
+    if (added.length > 0) return added;
+    await new Promise((r) => setTimeout(r, LISTING_POLL_MS));
+  }
+  return [];
+}
+
 function badAlbum() {
   return NextResponse.json({ error: "album must be gallery or notes" }, { status: 400 });
 }
@@ -162,7 +177,7 @@ export async function sendChunk(req: Request, { params }: { params: Promise<{ id
           { status: 400, headers: noStore },
         );
       }
-      const added = [...(await listNoteImageIds())].filter((asset) => !before.has(asset));
+      const added = await waitForNewImages(before);
       if (added.length !== 1) {
         return NextResponse.json(
           {
