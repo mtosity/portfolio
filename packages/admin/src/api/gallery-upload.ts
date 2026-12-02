@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
-import { GALLERY_BASE_URL, GALLERY_TAG, noteImageUrl } from "@mtosity/lib/gallery";
+import {
+  GALLERY_BASE_URL,
+  GALLERY_TAG,
+  listNoteImageIds,
+  noteImageUrl,
+} from "@mtosity/lib/gallery";
 import { isAdmin } from "./guard";
 
 // Admin photo uploads go to an Immich album, byte-for-byte
@@ -20,9 +25,14 @@ import { isAdmin } from "./guard";
 //
 // Protocol (IPP upload service 4.x, chunked):
 //   POST start?filename&fileCreatedAt&fileModifiedAt&size  -> { id, chunkSize }
-//   PUT  <id>?offset=N  (chunk bytes)  -> { offset } | final { status, id }
+//   PUT  <id>?offset=N  (chunk bytes)  -> { offset } | final { status }
 //   DELETE <id>  aborts; a 409 carries the offset to continue from.
-// For album=notes the final reply also carries `url`, the image's public URL.
+// For album=notes the final reply also carries `id` and `url` (the image's
+// public URL). The upload service never reveals asset ids, so the client marks
+// its last chunk with `last=1` and this route lists the album just before and
+// after relaying it: the new id is the one that appeared. Uploads are one at a
+// time (single owner), so the diff is unambiguous. A file that is already in
+// the album adds nothing, and the reply is a 422 saying so.
 
 type Album = "gallery" | "notes";
 
@@ -119,11 +129,14 @@ export async function sendChunk(req: Request, { params }: { params: Promise<{ id
   const album = albumOf(req);
   if (!album) return badAlbum();
   const { id } = await params;
-  const offset = new URL(req.url).searchParams.get("offset");
+  const search = new URL(req.url).searchParams;
+  const offset = search.get("offset");
   if (!ID_PATTERN.test(id) || !offset || !/^\d+$/.test(offset)) {
     return NextResponse.json({ error: "Bad upload id or offset" }, { status: 400 });
   }
   try {
+    const before =
+      album === "notes" && search.get("last") === "1" ? await listNoteImageIds() : null;
     // Chunks are at most 4 MB, so buffering one is fine (and gives the
     // upload service an exact Content-Length).
     const body = await req.arrayBuffer();
@@ -142,12 +155,28 @@ export async function sendChunk(req: Request, { params }: { params: Promise<{ id
       | null;
     if (!reply?.status) return response;
     if (album === "notes") {
-      if (!reply.id) {
-        return NextResponse.json({ error: "Immich gave no asset id" }, { status: 502 });
+      const noStore = { "Cache-Control": "no-store" };
+      if (!before) {
+        return NextResponse.json(
+          { error: "Uploaded, but the last chunk was not marked last=1, so its URL is unknown" },
+          { status: 400, headers: noStore },
+        );
+      }
+      const added = [...(await listNoteImageIds())].filter((asset) => !before.has(asset));
+      if (added.length !== 1) {
+        return NextResponse.json(
+          {
+            error:
+              added.length === 0
+                ? "This image is already in the Notes album; reuse its URL from the note it is in"
+                : "Several images reached the Notes album at once; upload again one at a time",
+          },
+          { status: 422, headers: noStore },
+        );
       }
       return NextResponse.json(
-        { ...reply, url: noteImageUrl(reply.id) },
-        { headers: { "Cache-Control": "no-store" } },
+        { status: reply.status, id: added[0], url: noteImageUrl(added[0]) },
+        { headers: noStore },
       );
     }
     // Show the new photo on the gallery right away.

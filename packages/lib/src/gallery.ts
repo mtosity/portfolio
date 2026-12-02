@@ -59,19 +59,15 @@ interface IppItem {
 const INIT_RE =
   /<script type="application\/json" id="ipp-init">([\s\S]*?)<\/script>/;
 
-export async function listGalleryImages(): Promise<GalleryImage[]> {
-  const key = process.env.GALLERY_SHARE_KEY;
-  if (!key) throw new Error("GALLERY_SHARE_KEY is not set");
+type FetchInit = RequestInit & { next?: { revalidate?: number; tags?: string[] } };
 
-  // `next` is Next.js's fetch extension (this package has no Next types).
-  const init: RequestInit & { next?: { revalidate?: number; tags?: string[] } } = {
-    // Album edits show up within 5 minutes (matches the page's ISR window);
-    // admin uploads expire the tag so theirs show up at once.
-    next: { revalidate: 300, tags: [GALLERY_TAG] },
+/** The items a share page embeds as JSON (see the note at the top). */
+async function fetchShareItems(key: string, init: FetchInit): Promise<IppItem[]> {
+  const res = await fetch(`${GALLERY_BASE_URL}/share/${key}`, {
     signal: AbortSignal.timeout(15_000),
-  };
-  const res = await fetch(`${GALLERY_BASE_URL}/share/${key}`, init);
-  if (!res.ok) throw new Error(`Gallery share returned ${res.status}`);
+    ...init,
+  });
+  if (!res.ok) throw new Error(`Immich share returned ${res.status}`);
 
   const html = await res.text();
   const match = INIT_RE.exec(html);
@@ -81,10 +77,30 @@ export async function listGalleryImages(): Promise<GalleryImage[]> {
     const title = /<title>([^<]*)<\/title>/i.exec(html)?.[1]?.trim();
     const host = new URL(res.url || GALLERY_BASE_URL).host;
     throw new Error(
-      `Gallery share page has no ipp-init data (got ${host}, title "${title ?? "?"}")`,
+      `Immich share page has no ipp-init data (got ${host}, title "${title ?? "?"}")`,
     );
   }
-  const { items = [] } = JSON.parse(match[1]) as { items?: IppItem[] };
+  return (JSON.parse(match[1]) as { items?: IppItem[] }).items ?? [];
+}
+
+/** Ids of every image in the Notes album, uncached. The upload service never
+ *  tells uploaders the new asset's id, so the upload route diffs this list
+ *  around the last chunk to find it. */
+export async function listNoteImageIds(): Promise<Set<string>> {
+  const key = process.env.NOTES_SHARE_KEY;
+  if (!key) throw new Error("NOTES_SHARE_KEY is not set");
+  const items = await fetchShareItems(key, { cache: "no-store" });
+  return new Set(items.map((item) => item.id));
+}
+
+export async function listGalleryImages(): Promise<GalleryImage[]> {
+  const key = process.env.GALLERY_SHARE_KEY;
+  if (!key) throw new Error("GALLERY_SHARE_KEY is not set");
+
+  // `next` is Next.js's fetch extension (this package has no Next types).
+  // Album edits show up within 5 minutes (matches the page's ISR window);
+  // admin uploads expire the tag so theirs show up at once.
+  const items = await fetchShareItems(key, { next: { revalidate: 300, tags: [GALLERY_TAG] } });
 
   const photo = (id: string, size: string) =>
     `${GALLERY_BASE_URL}/share/photo/${key}/${id}/${size}`;

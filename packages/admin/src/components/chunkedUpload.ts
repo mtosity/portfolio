@@ -65,7 +65,8 @@ export async function uploadFile(
   let finished = false;
   try {
     for (let offset = 0; ; ) {
-      const res = await send(`${API}/${id}?album=${album}&offset=${offset}`, {
+      const last = offset + size >= file.size ? "&last=1" : "";
+      const res = await send(`${API}/${id}?album=${album}&offset=${offset}${last}`, {
         method: "PUT",
         headers: { "Content-Type": "application/octet-stream" },
         body: file.slice(offset, offset + size),

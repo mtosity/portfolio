@@ -88,8 +88,8 @@ export function pickImage(
     onStart?.();
     try {
       onDone(await upload(file));
-    } catch {
-      onDone(null, "Image upload failed.");
+    } catch (error) {
+      onDone(null, error instanceof Error ? `Image upload failed: ${error.message}` : "Image upload failed.");
     }
   };
   input.click();

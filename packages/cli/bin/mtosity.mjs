@@ -3,6 +3,8 @@
 // photography gallery. Talks to the site's admin API with a bearer token
 // (ADMIN_API_TOKEN on Vercel). See ../README.md.
 
+import { createHash } from "node:crypto";
+import { createReadStream } from "node:fs";
 import { open, readFile, stat, mkdir, writeFile, chmod } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -10,6 +12,10 @@ import { parseArgs } from "node:util";
 import { marked } from "marked";
 
 const CONFIG_FILE = path.join(homedir(), ".config", "mtosity", "config.json");
+// sha256 of each note image already uploaded → { id, url }. The site can only
+// name an image the upload newly added to the album, so a repeat upload is
+// answered from here.
+const IMAGE_CACHE = path.join(path.dirname(CONFIG_FILE), "images.json");
 const DEFAULT_URL = "https://www.mtosity.com";
 const CHUNK = 4 * 1024 * 1024; // Vercel caps a request body at 4.5 MB
 const MAX_ATTEMPTS = 4;
@@ -153,7 +159,8 @@ async function uploadFile(file, album, onProgress = () => {}) {
       const buffer = Buffer.alloc(length);
       if (length > 0) await handle.read(buffer, 0, length, offset);
       // 409 carries the offset the service already has; carry on from there.
-      const { data } = await api("PUT", `${base}/${id}?album=${album}&offset=${offset}`, {
+      const last = offset + length >= info.size ? "&last=1" : "";
+      const { data } = await api("PUT", `${base}/${id}?album=${album}&offset=${offset}${last}`, {
         body: buffer,
         headers: { "Content-Type": "application/octet-stream" },
         okStatuses: [409],
@@ -196,10 +203,30 @@ async function checkFiles(files, allowed) {
   }
 }
 
+async function sha256(file) {
+  const hash = createHash("sha256");
+  for await (const chunk of createReadStream(file)) hash.update(chunk);
+  return hash.digest("hex");
+}
+
+async function readImageCache() {
+  try {
+    return JSON.parse(await readFile(IMAGE_CACHE, "utf8"));
+  } catch {
+    return {};
+  }
+}
+
 async function uploadNoteImage(file) {
+  const digest = await sha256(file);
+  const cache = await readImageCache();
+  if (cache[digest]) return { status: "duplicate", ...cache[digest] };
   const result = await uploadFile(file, "notes", progressLine(path.basename(file)));
   clearLine();
   if (!result.url) fail(`${file}: the site returned no image URL`);
+  cache[digest] = { id: result.id, url: result.url };
+  await mkdir(path.dirname(IMAGE_CACHE), { recursive: true, mode: 0o700 });
+  await writeFile(IMAGE_CACHE, JSON.stringify(cache, null, 2) + "\n");
   return result;
 }
 
