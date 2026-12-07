@@ -16,14 +16,14 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@neondatabase/serverless": "^1.2.1"
+    "@neondatabase/serverless": "^1.2.2"
   },
   "peerDependencies": {
     "next": ">=16"
   },
   "devDependencies": {
     "@mtosity/typescript-config": "workspace:*",
-    "@types/node": "^24.0.0",
+    "@types/node": "^24.19.4",
     "next": "catalog:",
     "typescript": "catalog:"
   }
