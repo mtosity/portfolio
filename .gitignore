@@ -39,3 +39,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+
+# yt-dlp binaries downloaded for local use (35-40 MB each)
+/apps/web/bin/yt-dlp*
