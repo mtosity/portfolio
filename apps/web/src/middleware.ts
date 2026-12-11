@@ -1,15 +1,12 @@
-import { auth } from "@mtosity/admin/auth";
+// TEMPORARY BLACKOUT 2026-12-10 -> 2026-12-12 (scheduled auto-revert):
+// the whole site serves a generic 404. Original admin auth guard returns
+// when this commit is reverted.
+import { NextResponse } from "next/server";
 
-// Guard the editor pages: bounce anonymous visitors to the GitHub sign-in.
-// (API admin routes additionally re-check auth server-side as defense in depth.)
-export default auth((req) => {
-  if (!req.auth) {
-    const signInUrl = new URL("/api/auth/signin", req.nextUrl.origin);
-    signInUrl.searchParams.set("callbackUrl", req.nextUrl.pathname);
-    return Response.redirect(signInUrl);
-  }
-});
+export default function middleware() {
+  return new NextResponse(null, { status: 404 });
+}
 
 export const config = {
-  matcher: ["/admin/:path*"],
+  matcher: ["/:path*"],
 };
