@@ -1,24 +1,10 @@
 import { notFound, redirect } from "next/navigation";
+import { listPublishedNotes, slugify } from "@mtosity/lib/notes";
 
-interface Note {
-  id: string;
-  title: string;
-}
-
-interface Feed {
-  items: Note[];
-}
-
-function getNoteSlug(title: string): string {
-  return title
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9\s-]/g, "")
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-");
-}
-
-export const revalidate = 3600;
+// Notes live in Postgres (same source as /api/notes and the admin editor), so
+// a clean URL must resolve against the database, not the retired Leaflet feed.
+// Dynamic so a note published or renamed just now resolves immediately.
+export const dynamic = "force-dynamic";
 
 export default async function NoteRedirect({
   params,
@@ -27,22 +13,19 @@ export default async function NoteRedirect({
 }) {
   const { slug } = await params;
 
-  let feed: Feed;
+  let notes;
   try {
-    const res = await fetch("https://mtosity.leaflet.pub/json", {
-      next: { revalidate: 3600 },
-    });
-    if (!res.ok) notFound();
-    feed = await res.json();
+    notes = await listPublishedNotes();
   } catch {
     notFound();
   }
 
-  const match = feed!.items.find(
-    (n) => getNoteSlug(n.title) === slug || getNoteSlug(n.id) === slug || n.id === slug
+  // Same matching rules as the ?note= deep link on /notes.
+  const match = notes!.find(
+    (n) => n.slug === slug || slugify(n.title) === slug || n.id === slug
   );
 
   if (!match) notFound();
 
-  redirect(`/notes?note=${slug}`);
+  redirect(`/notes?note=${match.slug}`);
 }
